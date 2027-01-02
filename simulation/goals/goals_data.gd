@@ -1,0 +1,86 @@
+extends RefCounted
+# Правила целей. Новая цель = одна запись здесь, код не меняется.
+# Условие: [факт, знак, число]. Факты собирает goal_provider.gd.
+# start  — все условия, чтобы цель появилась
+# done   — все условия, чтобы цель считалась выполненной
+# drop   — любое условие: цель стала невыполнимой
+# what   — что нужно, verbs — какими делами цель достигается
+# yields — долгая цель: уступает более важной, даже несрочной
+# body   — телесная нужда: всегда участвует в сравнении планов
+# override — прерывает даже срочную цель (опасность)
+# urgent — все условия: цель может прервать несрочную (пустой список — никогда)
+
+const Balance = preload("res://simulation/balance.gd")
+
+const GOAL_RULES := [
+	{type = "get_safe", what = "safety", verbs = ["flee"], yields = false, priority = 110, override = true,
+		start = [["danger", ">", 0.5]],
+		done = [["danger", "<", 0.5]],
+		drop = [],
+		urgent = [["danger", ">", 0.5]]},
+	{type = "warm_up", body = true, what = "heat", verbs = ["warm", "fuel"], yields = false, priority = 95,
+		start = [["warmth", "<", 50.0], ["fire", ">=", 0.15]],
+		done = [["warmth", ">=", Balance.WARM_SATISFIED]],
+		drop = [["fire", "<", 0.15]],
+		urgent = [["warmth", "<", 20.0]]},
+	{type = "drink_now", body = true, what = "water", verbs = ["drink"], yields = false, priority = 100,
+		start = [["thirst", "<", 55.0]],
+		done = [["thirst", ">=", 85.0]],
+		drop = [],
+		urgent = [["thirst", "<", 20.0]]},
+	{type = "eat_now", body = true, what = "food", verbs = ["eat", "hunt", "butcher", "fish", "ask", "unstash"], yields = false, priority = 90,
+		start = [["food", "<", 60.0]],
+		done = [["food", ">=", 80.0]],
+		drop = [],
+		urgent = [["food", "<", 20.0]]},
+	{type = "rest", body = true, what = "sleep", verbs = ["rest"], yields = false, priority = 70,
+		start = [["energy", "<", 45.0]],
+		done = [["energy", ">=", Balance.REST_SATISFIED]],
+		drop = [],
+		urgent = [["energy", "<", 10.0]]},
+	{type = "gather_wood", what = "wood", verbs = ["gather"], yields = true, priority = 50,
+		start = [["wood", "<", Balance.WOOD_LOW], ["fire", "<", 0.85]],
+		done = [["wood", ">=", Balance.WOOD_TARGET]],
+		drop = [],
+		urgent = [["wood", "<", Balance.WOOD_LOW], ["fire", "<", 0.25]]},
+	{type = "tend_fire", what = "fire", verbs = ["fuel"], yields = true, priority = 55,
+		start = [["fire", "<", 0.5], ["wood", ">=", 0.5]],
+		done = [["fire", ">=", 0.85]],
+		drop = [["wood", "<", 0.25]],
+		urgent = [["fire", "<", 0.25], ["wood", ">=", 0.5]]},
+	{type = "dry_meat", what = "dry_meat", verbs = ["dry"], yields = false, priority = 40,
+		start = [["meat", ">=", 0.8], ["dry_meat", "<", Balance.DRY_MEAT_CAP], ["fire", ">", Balance.FIRE_FOR_DRY]],
+		done = [["meat", "<=", Balance.MEAT_MIN]],
+		drop = [["fire", "<=", Balance.FIRE_FOR_DRY], ["dry_meat", ">=", Balance.DRY_MEAT_CAP]],
+		urgent = []},
+	{type = "make_clothes", what = "clothes", verbs = ["sew"], yields = true, priority = 48,
+		start = [["clothes", "<", 0.6], ["hide", ">=", Balance.HIDE_PER_SEW]],
+		done = [["clothes", ">=", 0.95]],
+		drop = [["hide", "<", Balance.HIDE_PER_SEW]],
+		urgent = []},
+	{type = "fix_hut", what = "hut", verbs = ["repair"], yields = true, priority = 38,
+		start = [["hut", "<", 0.5], ["food", ">=", 40.0], ["warmth", ">=", 50.0]],
+		done = [["hut", ">=", 0.9]],
+		drop = [],
+		urgent = []},
+	{type = "make_tool", what = "tool", verbs = ["make_tool"], yields = true, priority = 36,
+		start = [["tool", "<", 0.2], ["wood", ">=", 1.0], ["food", ">=", 40.0], ["warmth", ">=", 50.0]],
+		done = [["tool", ">=", 0.2]],
+		drop = [],
+		urgent = []},
+	{type = "traps", what = "trap", verbs = ["set_trap", "check_trap"], yields = true, priority = 34,
+		start = [["trap_due", ">", 0.5], ["food", ">=", 25.0], ["warmth", ">=", 50.0]],
+		done = [["trap_due", "<", 0.5]],
+		drop = [],
+		urgent = []},
+	{type = "winter_stock", what = "stores", verbs = ["forage", "stash", "hunt", "butcher", "dry", "gather"], yields = true, priority = 45,
+		start = [["preparing", ">", 0.5], ["stores_missing", ">", 0.5], ["food", ">=", 40.0], ["thirst", ">=", 40.0], ["warmth", ">=", 50.0]],
+		done = [["cache_food", ">=", Balance.CACHE_FOOD_CAP], ["cache_wood", ">=", Balance.CACHE_WOOD_GOAL]],
+		drop = [["preparing", "<", 0.5]],
+		urgent = []},
+	{type = "stock_meat", what = "meat", verbs = ["hunt", "butcher"], yields = true, priority = 30,
+		start = [["stored_meat", "<", 1.0], ["food", ">=", 60.0], ["thirst", ">=", 60.0], ["warmth", ">=", 80.0], ["energy", ">=", 70.0]],
+		done = [["stored_meat", ">=", Balance.MEAT_FOR_BUTCHER]],
+		drop = [],
+		urgent = []},
+]
